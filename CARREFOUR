@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Symulator Kasy Samoobsługowej</title>
+    <!-- Ładowanie biblioteki skanera -->
+    <script src="https://unpkg.com" type="text/javascript"></script>
+    <style>
+        :root {
+            --carrefour-blue: #003896;
+            --carrefour-red: #E31B23;
+            --bg-gray: #f4f4f9;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-gray);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        header {
+            background-color: var(--carrefour-blue);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            border-bottom: 5px solid var(--carrefour-red);
+        }
+        .container {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #reader {
+            width: 100%;
+            max-width: 400px;
+            margin: 10px auto;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .cart-section {
+            flex: 1;
+            background: white;
+            margin: 10px;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            overflow-y: auto;
+        }
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .summary {
+            background: #fff;
+            padding: 20px;
+            border-top: 2px solid var(--carrefour-blue);
+            text-align: right;
+            font-size: 22px;
+            font-weight: bold;
+        }
+        .btn-pay {
+            background-color: var(--carrefour-red);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .btn-pay:hover {
+            background-color: #b31218;
+        }
+        .log-box {
+            font-size: 12px;
+            color: #666;
+            text-align: center;
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<header>🛒 CARREFOUR SIMULATOR</header>
+
+<div class="container">
+    <!-- Okno podglądu kamery / skanera -->
+    <div id="reader"></div>
+    <div id="log" class="log-box">Status: Oczekiwanie na skan...</div>
+
+    <!-- Lista zeskanowanych produktów -->
+    <div class="cart-section">
+        <h3>Twoje zakupy:</h3>
+        <div id="cart-list">
+            <!-- Tutaj trafią produkty -->
+        </div>
+    </div>
+
+    <!-- Podsumowanie finansowe -->
+    <div class="summary">
+        <div>Razem: <span id="total-price">0.00</span> PLN</div>
+        <button class="btn-pay" onclick="pay()">ZAPŁAĆ</button>
+    </div>
+</div>
+
+<script>
+    // Baza danych produktów (kod kreskowy: {nazwa, cena})
+    // Możesz dodać własne kody z prawdziwych produktów!
+    const productDatabase = {
+        "5900020016034": { name: "Woda mineralna 1.5L", price: 2.49 },
+        "5900643031801": { name: "Czekolada Mleczna", price: 4.99 },
+        "5449000000996": { name: "Coca-Cola 0.5L", price: 4.29 },
+        "3081375711715": { name: "Chipsy Lay's Solone", price: 6.50 }
+    };
+
+    let cart = [];
+    let totalPrice = 0;
+
+    // Funkcja dodająca produkt do koszyka po zeskanowaniu
+    function onScanSuccess(decodedText, decodedResult) {
+        document.getElementById('log').innerText = `Zeskanowano kod: ${decodedText}`;
+        
+        // Dźwięk piosenki kasy (beep)
+        playBeep();
+
+        if (productDatabase[decodedText]) {
+            const product = productDatabase[decodedText];
+            cart.push(product);
+            updateCartUI();
+        } else {
+            // Jeśli produktu nie ma w bazie, generujemy losowy produkt testowy
+            const mockProduct = { name: `Produkt nieznany (${decodedText})`, price: 3.99 };
+            cart.push(mockProduct);
+            updateCartUI();
+        }
+
+        // Chwilowe wstrzymanie skanera, by nie skanować ciągle tego samego
+        html5QrcodeScanner.clear();
+        setTimeout(startScanner, 2000); 
+    }
+
+    function onScanFailure(error) {
+        // Ignoruj błędy ciągłego szukania kodu w kadrze
+    }
+
+    // Aktualizacja widoku koszyka i sumy
+    function updateCartUI() {
+        const cartList = document.getElementById('cart-list');
+        cartList.innerHTML = '';
+        totalPrice = 0;
+
+        cart.forEach(item => {
+            totalPrice += item.price;
+            const div = document.createElement('div');
+            div.className = 'cart-item';
+            div.innerHTML = `<span>${item.name}</span><span>${item.price.toFixed(2)} PLN</span>`;
+            cartList.appendChild(div);
+        });
+
+        document.getElementById('total-price').innerText = totalPrice.toFixed(2);
+    }
+
+    // Prosty syntezator dźwięku "beep" kasy
+    function playBeep() {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioCtx.createOscillator();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime); // Wysoki ton
+        oscillator.connect(audioCtx.destination);
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.1); // Trwa 0.1 sekundy
+    }
+
+    function pay() {
+        if(cart.length === 0) {
+            alert("Koszyk jest pusty!");
+            return;
+        }
+        alert(`Dziękujemy za zakupy! Pobrano: ${totalPrice.toFixed(2)} PLN.\nZapraszamy ponownie do Carrefour!`);
+        cart = [];
+        updateCartUI();
+    }
+
+    // Uruchomienie skanera
+    function startScanner() {
+        html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+    }
+
+    const html5QrcodeScanner = new Html5QrcodeScanner(
+        "reader", { fps: 10, qrbox: {width: 250, height: 150} }, false);
+    
+    startScanner();
+</script>
+</body>
+</html>
